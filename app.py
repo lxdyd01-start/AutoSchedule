@@ -28,16 +28,17 @@ from storage import (
     save_archive,
 )
 from teacher_excel import build_teacher_workbook_bytes, preview_teacher_import
+from runtime import resource_dir
+from version import APP_NAME, APP_VERSION
 from xlsx_import import import_timetable_workbook
 
 
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR = resource_dir() / "static"
 MAX_BODY_BYTES = 22 * 1024 * 1024
 
 
 class TimetableHandler(BaseHTTPRequestHandler):
-    server_version = "XingzaiPaiKe/2.0"
+    server_version = f"XingzaiPaiKe/{APP_VERSION}"
 
     def log_message(self, format: str, *args: Any) -> None:
         # Keep the teacher-facing console calm and useful.
@@ -116,8 +117,8 @@ class TimetableHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "ok": True,
-                    "name": "星仔排课",
-                    "version": "2.0.0",
+                    "name": APP_NAME,
+                    "version": APP_VERSION,
                     "dbPath": str(DEFAULT_DB_PATH),
                 }
             )
@@ -419,7 +420,7 @@ def main() -> None:
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}"
     print("")
-    print("  星仔排课 · 小学智能排课软件")
+    print(f"  {APP_NAME} v{APP_VERSION} · 小学智能排课软件")
     print(f"  已启动：{url}")
     print(f"  本地数据库：{DEFAULT_DB_PATH}")
     print("  使用期间请保持这个窗口打开；按 Ctrl+C 可退出。")

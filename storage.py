@@ -10,19 +10,14 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import sqlite3
 from typing import Any
 
+from runtime import default_db_path
 
-BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_DB_PATH = Path(
-    os.environ.get(
-        "XINGZAI_DB_PATH",
-        str(BASE_DIR / "data" / "xingzai_schedule.db"),
-    )
-)
+
+DEFAULT_DB_PATH = default_db_path()
 
 
 def get_db_path(db_path: str | Path | None = None) -> Path:

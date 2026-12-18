@@ -1,0 +1,210 @@
+name: Build and release packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Mark this release as a pre-release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  build-windows:
+    needs: unit-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+      - name: Install PyInstaller
+        run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3
+      - name: Run unit tests on Windows
+        run: python -m unittest discover -s tests -q
+      - name: Build Windows executable
+        shell: pwsh
+        run: |
+          $version = python -c "from version import APP_VERSION; print(APP_VERSION)"
+          python packaging/build_windows.py
+          $asset = "AutoSchedule-$version-windows-x64.exe"
+          Copy-Item "dist/windows/AutoSchedule.exe" "dist/windows/$asset"
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ASSET_NAME=$asset" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Smoke test Windows executable
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "dist/windows/AutoSchedule.exe" -ArgumentList @("--no-browser", "--port", "18765") -PassThru
+          try {
+            $health = $null
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+              try {
+                $health = Invoke-RestMethod -Uri "http://127.0.0.1:18765/api/health" -TimeoutSec 2
+                break
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+            if ($null -eq $health -or -not $health.ok) {
+              throw "Health endpoint did not become ready."
+            }
+            if ($health.version -ne $env:APP_VERSION) {
+              throw "Unexpected version: $($health.version)"
+            }
+            $localAppData = [System.IO.Path]::GetFullPath($env:LOCALAPPDATA)
+            $dbPath = [System.IO.Path]::GetFullPath([string]$health.dbPath)
+            if (-not $dbPath.StartsWith($localAppData, [System.StringComparison]::OrdinalIgnoreCase)) {
+              throw "Database path is not under LOCALAPPDATA: $dbPath"
+            }
+            if (-not (Test-Path -LiteralPath $health.dbPath)) {
+              throw "Database file was not created: $($health.dbPath)"
+            }
+            $page = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:18765/"
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch "星仔排课") {
+              throw "Main page did not load correctly."
+            }
+            $script = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:18765/app.js"
+            if ($script.StatusCode -ne 200 -or $script.RawContentLength -lt 1000) {
+              throw "Bundled static/app.js did not load correctly."
+            }
+          } finally {
+            if ($process -and -not $process.HasExited) {
+              & taskkill /PID $process.Id /T /F | Out-Null
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/windows/${{ env.ASSET_NAME }}
+          if-no-files-found: error
+
+  build-deb:
+    needs: unit-tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Build Debian package
+        run: |
+          version=$(python -c "from version import APP_VERSION; print(APP_VERSION)")
+          python packaging/build_deb.py
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "ASSET_NAME=autoschedule_${version}-1_all.deb" >> "$GITHUB_ENV"
+      - name: Install and smoke test Debian package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "./dist/linux/$ASSET_NAME"
+          test -x /usr/bin/autoschedule
+          test -f /usr/share/applications/autoschedule.desktop
+          test -f /usr/share/icons/hicolor/scalable/apps/autoschedule.svg
+          autoschedule --no-browser --port 18766 > /tmp/autoschedule.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:18766/api/health > /tmp/autoschedule-health.json; then
+              break
+            fi
+            sleep 0.25
+          done
+          python3 - <<'PY'
+          import json
+          import os
+
+          with open("/tmp/autoschedule-health.json", encoding="utf-8") as handle:
+              health = json.load(handle)
+          assert health["ok"] is True, health
+          assert health["version"] == os.environ["APP_VERSION"], health
+          data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(
+              os.path.expanduser("~"), ".local", "share"
+          )
+          expected = os.path.join(data_home, "autoschedule", "xingzai_schedule.db")
+          assert os.path.realpath(health["dbPath"]) == os.path.realpath(expected), health
+          assert os.path.isfile(expected), expected
+          PY
+          curl --fail --silent http://127.0.0.1:18766/ > /tmp/autoschedule-index.html
+          curl --fail --silent http://127.0.0.1:18766/app.js > /tmp/autoschedule-app.js
+          test -s /tmp/autoschedule-index.html
+          test -s /tmp/autoschedule-app.js
+          kill "$app_pid" 2>/dev/null || true
+          trap - EXIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/linux/${{ env.ASSET_NAME }}
+          if-no-files-found: error
+
+  publish:
+    needs: [build-windows, build-deb]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Determine release version
+        id: version
+        run: |
+          version=$(python3 -c "from version import APP_VERSION; print(APP_VERSION)")
+          tag="v${version}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "$tag" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version.py (${tag})." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Generate checksums
+        working-directory: release-assets
+        run: |
+          sha256sum AutoSchedule-*-windows-x64.exe autoschedule_*_all.deb > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists." >&2
+            exit 1
+          fi
+          release_args=(
+            release create "$TAG" release-assets/*
+            --repo "$GITHUB_REPOSITORY"
+            --title "星仔排课 v${VERSION}"
+            --generate-notes
+          )
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            release_args+=(--verify-tag)
+          else
+            release_args+=(--target "$GITHUB_SHA")
+          fi
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh "${release_args[@]}"

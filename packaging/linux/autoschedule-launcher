@@ -1,0 +1,3 @@
+#!/bin/sh
+export AUTOSCHEDULE_PACKAGED=1
+exec python3 /usr/share/autoschedule/app.py "$@"

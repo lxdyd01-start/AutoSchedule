@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=星仔排课
+Name[en]=AutoSchedule
+Comment=小学智能排课软件
+Comment[en]=Primary school timetable scheduler
+Exec=autoschedule
+Icon=autoschedule
+Terminal=true
+Categories=Education;
+StartupNotify=true

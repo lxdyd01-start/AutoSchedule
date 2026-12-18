@@ -4,6 +4,70 @@
 完成冲突求解和 Excel 导出，用浏览器提供填写、查看、手动调课和打印界面，
 **不需要安装第三方 Python 包，也不需要联网或注册账号**。
 
+## 下载安装包
+
+GitHub Releases 页面提供以下安装包：
+
+- Windows 10/11 64 位：`AutoSchedule-<版本>-windows-x64.exe`
+- Linux：`autoschedule_<版本>-1_all.deb`
+- 校验文件：`SHA256SUMS.txt`
+
+### Windows 安装与使用
+
+1. 下载并双击 `AutoSchedule-<版本>-windows-x64.exe`；
+2. 启动窗口显示本机地址和数据库位置，浏览器会自动打开排课页面；
+3. 使用期间保持启动窗口打开，关闭窗口或按 `Ctrl+C` 即可退出；
+4. 数据库保存在 `%LOCALAPPDATA%\AutoSchedule\xingzai_schedule.db`。
+
+Windows 可执行文件内置 Python 运行环境，无需另外安装 Python。当前版本未做
+代码签名，首次运行时可能出现 Windows SmartScreen 提示。
+
+升级时直接替换 `.exe` 即可，数据库不会丢失；卸载时删除 `.exe`。如需同时
+删除本地存档，再手动删除上述 `AutoSchedule` 数据目录。
+
+### Linux 安装与使用
+
+在 Ubuntu、Debian 等系统上执行：
+
+```bash
+sudo apt install ./autoschedule_2.0.0-1_all.deb
+```
+
+安装后可以从应用菜单启动“星仔排课”，或在终端执行：
+
+```bash
+autoschedule
+```
+
+Linux 安装包使用系统的 Python 3.10 或更高版本，不包含重复的 Python 运行
+环境。数据库保存在 `~/.local/share/autoschedule/xingzai_schedule.db`
+（设置了 `XDG_DATA_HOME` 时使用该目录）。
+
+卸载程序：
+
+```bash
+sudo apt remove autoschedule
+```
+
+卸载不会自动删除用户存档；如需彻底清理，请手动删除
+`~/.local/share/autoschedule`。
+
+### 校验下载文件
+
+将 `SHA256SUMS.txt` 与安装包放在同一目录，然后执行：
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
+Windows PowerShell 可使用：
+
+```powershell
+Get-FileHash .\AutoSchedule-2.0.0-windows-x64.exe -Algorithm SHA256
+```
+
+计算结果应与 `SHA256SUMS.txt` 中的值一致。
+
 ## 主要功能
 
 - 按年级设置班级数量，并为每个年级分别填写各科“每班每周课时”。
@@ -42,13 +106,13 @@
 
 ## 运行环境
 
-- Windows 10/11、macOS 或常见 Linux 桌面系统；
-- Python 3.10 或更高版本；
+- 发布版支持 Windows 10/11 64 位和常见 Linux 桌面系统；
+- 从源码运行需要 Python 3.10 或更高版本；
 - Chrome、Edge、Firefox、Safari 等现代浏览器。
 
-软件只使用 Python 标准库，因此无需运行 `pip install`。
+软件只使用 Python 标准库，因此从源码运行也无需运行 `pip install`。
 
-## 快速开始
+## 从源码运行
 
 ### Windows
 
@@ -339,6 +403,8 @@ python3 app.py --no-browser
 ```text
 .
 ├── app.py                  # 本地 HTTP 服务和接口
+├── runtime.py              # 源码、EXE 和 DEB 的运行路径
+├── version.py              # 统一版本号
 ├── scheduler.py            # 输入校验与排课求解器
 ├── xlsx_import.py          # 现有总课程表 Excel 解析器
 ├── teacher_excel.py        # 教师任课三表模板、导出和导入校验
@@ -361,6 +427,12 @@ python3 app.py --no-browser
 │   ├── print_layout_smoke.mjs # 真实打印管线生成 A3/A4 单页 PDF 测试
 │   ├── browser_teacher_excel_smoke.mjs # 教师任课导入导出测试
 │   └── browser_rooms_rules_smoke.mjs # 场室容量、星期规则与复制粘贴测试
+├── packaging/
+│   ├── build_windows.py    # PyInstaller Windows EXE 构建脚本
+│   ├── build_deb.py        # Debian 安装包构建脚本
+│   └── linux/              # 启动器、桌面入口和图标
+├── .github/workflows/
+│   └── release.yml         # 自动测试、构建并发布 GitHub Release
 ├── start_windows.bat
 ├── run.sh
 └── README.md
@@ -373,6 +445,53 @@ python3 app.py --no-browser
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## 构建安装包
+
+版本号统一定义在 `version.py`。正式发布前先更新其中的 `APP_VERSION`。
+
+### 构建 Linux `.deb`
+
+需要系统已安装 `dpkg-deb`：
+
+```bash
+python3 packaging/build_deb.py
+dpkg-deb --info dist/linux/autoschedule_2.0.0-1_all.deb
+dpkg-deb --contents dist/linux/autoschedule_2.0.0-1_all.deb
+```
+
+安装并验证构建出的包：
+
+```bash
+sudo apt install ./dist/linux/autoschedule_2.0.0-1_all.deb
+autoschedule --no-browser --port 8765
+```
+
+### 构建 Windows `.exe`
+
+Windows 可执行文件必须在 Windows 环境中构建：
+
+```powershell
+py -m pip install pyinstaller==6.22.3
+py packaging/build_windows.py
+```
+
+生成文件位于 `dist/windows/AutoSchedule.exe`。GitHub Actions 会自动完成上述
+Windows 和 Linux 构建、安装包冒烟测试，并生成带版本号的发布文件。
+
+## 自动发布
+
+工作流位于 `.github/workflows/release.yml`，支持两种触发方式：
+
+1. 把 `version.py` 中的版本更新为例如 `2.0.1`，提交并推送后创建标签
+   `v2.0.1`；
+2. 在 GitHub 的 **Actions → Build and release packages → Run workflow**
+   中手动运行。
+
+工作流会在 Python 3.10 和 3.13 上运行基础测试，在 Windows 上构建并验证
+`.exe`，在 Ubuntu 上构建并试安装 `.deb`，最后创建 GitHub Release，上传
+两个安装包和 `SHA256SUMS.txt`。发布使用 GitHub Actions 自带的临时令牌，
+不需要在仓库中保存个人 Token。
 
 浏览器测试需要先启动本软件和一个开启远程调试端口的 Chrome，测试脚本是
 开发验证工具，普通使用不需要运行：
