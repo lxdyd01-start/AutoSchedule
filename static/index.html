@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="星仔排课：为小学教师设计的本地智能排课软件">
+  <title>星仔排课 · 小学智能排课软件</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" role="img">
+            <rect x="7" y="9" width="34" height="32" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M7 18h34M16 5v8M32 5v8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M15 26h7M26 26h7M15 33h7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="32" cy="34" r="4.5" fill="var(--accent)" stroke="none"/>
+            <path d="m30 34 1.5 1.5 2.8-3" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">星仔排课</div>
+          <div class="brand-subtitle">小学排课助手</div>
+        </div>
+      </div>
+
+      <nav class="step-nav" id="stepNav" aria-label="排课步骤">
+        <button class="nav-item is-active" type="button" data-step="1">
+          <span class="nav-index">01</span>
+          <span class="nav-copy"><strong>基础设置</strong><small>学校、星期与节次</small></span>
+        </button>
+        <button class="nav-item" type="button" data-step="2">
+          <span class="nav-index">02</span>
+          <span class="nav-copy"><strong>班级与课程</strong><small>年级、班级和每周课时</small></span>
+        </button>
+        <button class="nav-item" type="button" data-step="3">
+          <span class="nav-index">03</span>
+          <span class="nav-copy"><strong>教师任课</strong><small>谁教哪个班、哪门课</small></span>
+        </button>
+        <button class="nav-item" type="button" data-step="4">
+          <span class="nav-index">04</span>
+          <span class="nav-copy"><strong>排课规则</strong><small>禁排时段与每日上限</small></span>
+        </button>
+        <button class="nav-item is-locked" type="button" data-step="5" id="resultNavItem">
+          <span class="nav-index">05</span>
+          <span class="nav-copy"><strong>课表结果</strong><small>查看、打印与导出</small></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-status">
+        <div class="side-status-label">排课准备度</div>
+        <div class="readiness-row">
+          <strong id="sideReadyPercent">0%</strong>
+          <span id="sideReadinessText">等待填写</span>
+        </div>
+        <div class="progress-track"><span id="sideProgressBar"></span></div>
+        <div class="side-metrics">
+          <span><b id="sideLessonCount">0</b> 节/周</span>
+          <span><b id="sideCoverage">0/0</b> 课时已配</span>
+        </div>
+      </div>
+
+      <div class="sidebar-spacer"></div>
+      <button class="primary-button sidebar-run" id="sidebarRunButton" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        开始智能排课
+      </button>
+      <p class="local-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.8 7 10 4.1-1.2 7-5.4 7-10V6l-7-3Zm0 2.2 5 2.1V11c0 3.6-2 7-5 8.1-3-1.1-5-4.5-5-8.1V7.3l5-2.1Z"/></svg>
+        数据只保存在这台电脑的浏览器中
+      </p>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="eyebrow" id="schoolEyebrow">我的学校</span>
+          <h1 id="termHeading">新学期课表</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="save-status" id="saveStatus"><i></i>已自动保存</span>
+          <button class="ghost-button compact" id="openArchiveButton" type="button">打开存档</button>
+          <button class="ghost-button compact archive-save-button" id="saveArchiveButton" type="button">保存</button>
+          <button class="ghost-button compact" id="demoButton" type="button">载入示例</button>
+          <label class="ghost-button compact import-sheet-button file-button" title="导入现有 Excel 课表">
+            导入课表
+            <input id="importTimetableInput" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          </label>
+          <button class="ghost-button compact" id="exportConfigButton" type="button">备份数据</button>
+          <label class="ghost-button compact file-button">
+            导入备份
+            <input id="importConfigInput" type="file" accept=".json,application/json">
+          </label>
+          <button class="ghost-button compact danger-ghost" id="resetButton" type="button">清空重填</button>
+        </div>
+      </header>
+
+      <div class="demo-banner" id="demoBanner" hidden>
+        <div>
+          <strong>示例数据已准备好</strong>
+          <span>可以直接翻页查看，再点“开始智能排课”体验完整流程。</span>
+        </div>
+        <button type="button" id="dismissDemoBanner" aria-label="关闭提示">×</button>
+      </div>
+
+      <div class="step-panels">
+        <!-- Step 1 -->
+        <section class="step-panel is-active" data-step="1" aria-labelledby="step1Title">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">STEP 01 · 基础设置</span>
+              <h2 id="step1Title">先告诉星仔排课，这一周怎样上课</h2>
+              <p>设定学校名称、上课星期、每天节次，以及上午与下午的分界。</p>
+            </div>
+            <span class="heading-stamp">约 1 分钟</span>
+          </div>
+
+          <div class="import-callout">
+            <span class="import-callout-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M11 3h2v9l3.2-3.2 1.4 1.4L12 16l-5.6-5.8 1.4-1.4L11 12V3ZM4 18h16v2H4v-2Z"/></svg>
+            </span>
+            <div>
+              <strong>已经有现成课表？可直接导入 Excel</strong>
+              <p>支持“星期×节次”横向表头、每班课程行与教师行的总课表；导入后可以立即查看、手动调课和重新导出。</p>
+            </div>
+            <button class="secondary-button small" id="importTimetableCalloutButton" type="button">选择 Excel 课表</button>
+          </div>
+
+          <div class="two-column-layout">
+            <div class="form-card">
+              <div class="field-grid">
+                <label class="field">
+                  <span>学校名称</span>
+                  <input id="schoolNameInput" type="text" maxlength="40" placeholder="例如：阳光小学">
+                </label>
+                <label class="field">
+                  <span>学期名称</span>
+                  <input id="termNameInput" type="text" maxlength="40" placeholder="例如：2027 年春季学期">
+                </label>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span>每周上课日</span>
+                  <small>至少选择 1 天，可自由勾选</small>
+                </div>
+                <div class="choice-chips" id="dayPicker"></div>
+              </div>
+
+              <div class="field-grid compact-grid">
+                <div class="field">
+                  <span>每天节次</span>
+                  <div class="stepper">
+                    <button type="button" id="periodsMinus" aria-label="减少一节课">−</button>
+                    <output id="periodsValue">7</output>
+                    <button type="button" id="periodsPlus" aria-label="增加一节课">+</button>
+                    <small>节 / 天</small>
+                  </div>
+                </div>
+                <label class="field">
+                  <span>下午从第几节开始</span>
+                  <select id="afternoonStartSelect"></select>
+                  <small class="field-hint">用于判断“上午 / 下午”禁排规则</small>
+                </label>
+              </div>
+
+              <div class="tip-card">
+                <span class="tip-icon">i</span>
+                <div>
+                  <strong>为什么不用填具体时间？</strong>
+                  <p>排课只需知道“第几节”。例如下午从第 5 节开始，则第 1—4 节算上午，第 5 节起算下午。</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="preview-card">
+              <div class="preview-card-head">
+                <div>
+                  <span class="mini-label">每周时间框架</span>
+                  <h3 id="weekSummaryTitle">周一至周五 · 每天 7 节</h3>
+                </div>
+                <span class="slot-total" id="weeklySlotTotal">共 35 个时段</span>
+              </div>
+              <div class="week-preview" id="weekPreview"></div>
+              <div class="preview-legend">
+                <span><i class="legend-dot morning"></i>上午</span>
+                <span><i class="legend-dot afternoon"></i>下午</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <span class="footer-note">填写内容会自动保存在本机</span>
+            <button class="primary-button next-step" type="button" data-next="2">下一步：设置班级与课程 →</button>
+          </div>
+        </section>
+
+        <!-- Step 2 -->
+        <section class="step-panel" data-step="2" hidden>
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">STEP 02 · 班级与课程</span>
+              <h2>哪些年级开课，每班每周上几节？</h2>
+              <p>先添加年级和班级数，再在课时表中填写每门课的周课时。</p>
+            </div>
+            <span class="heading-stamp" id="classCountStamp">0 个班级</span>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-head">
+              <div>
+                <h3>年级与班级</h3>
+                <p>班级会自动命名为“一年级1班”“一年级2班”等。</p>
+              </div>
+              <button class="secondary-button" id="addGradeButton" type="button">＋ 添加年级</button>
+            </div>
+            <div class="grade-list" id="gradeList"></div>
+          </div>
+
+          <div class="section-card matrix-card">
+            <div class="section-card-head">
+              <div>
+                <h3>各年级每班周课时</h3>
+                <p>表内数字表示该年级“每个班”一周上几节；不需要开设的课程填 0。</p>
+              </div>
+              <button class="secondary-button" id="addSubjectButton" type="button">＋ 添加课程</button>
+            </div>
+            <div class="matrix-scroll">
+              <table class="course-matrix" id="courseMatrix">
+                <thead id="courseMatrixHead"></thead>
+                <tbody id="courseMatrixBody"></tbody>
+                <tfoot id="courseMatrixFoot"></tfoot>
+              </table>
+            </div>
+            <div class="matrix-note" id="matrixNote"></div>
+          </div>
+
+          <div class="panel-footer">
+            <button class="ghost-button" type="button" data-prev="1">← 上一步</button>
+            <button class="primary-button next-step" type="button" data-next="3">下一步：安排教师 →</button>
+          </div>
+        </section>
+
+        <!-- Step 3 -->
+        <section class="step-panel" data-step="3" hidden>
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">STEP 03 · 教师任课</span>
+              <h2>哪位老师，教哪个班的哪门课？</h2>
+              <p>同一项任课可以一次勾选多个班级，也可以设置老师不能上课的时段。</p>
+            </div>
+            <div class="heading-actions">
+              <button class="ghost-button" id="fillMissingButton" type="button">补齐待定教师</button>
+              <button class="primary-button small" id="addTeacherButton" type="button">＋ 添加教师</button>
+            </div>
+          </div>
+
+          <div class="coverage-card" id="coverageCard">
+            <div class="coverage-top">
+              <div>
+                <span class="mini-label">任课覆盖检查 · 已配周课时 / 总周课时</span>
+                <h3 id="coverageTitle">还没有需要分配的课程</h3>
+              </div>
+              <strong id="coverageFraction">0 / 0</strong>
+            </div>
+            <div class="progress-track large"><span id="coverageProgressBar"></span></div>
+            <div class="coverage-detail" id="coverageDetail"></div>
+          </div>
+
+          <div class="teacher-io-bar">
+            <div>
+              <strong>Excel 批量导入与导出</strong>
+              <span>包含“任课明细、教师设置、填写说明”三张工作表；导入后可继续手动修改或添加。</span>
+            </div>
+            <div class="teacher-io-actions">
+              <button class="ghost-button small" id="downloadTeacherTemplateButton" type="button">下载空白模板</button>
+              <button class="ghost-button small" id="exportTeachersButton" type="button">导出任课表</button>
+              <label class="secondary-button small file-button">
+                导入任课表
+                <input id="importTeachersInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+              </label>
+            </div>
+          </div>
+
+          <div class="teacher-list" id="teacherList"></div>
+          <div class="empty-state" id="teacherEmptyState">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 120 90"><circle cx="60" cy="27" r="15" fill="#e9f0ec"/><path d="M29 78c2-19 13-30 31-30s29 11 31 30" fill="#e9f0ec"/><path d="M49 28c0 7 4 12 11 12s11-5 11-12" fill="none" stroke="#3f806c" stroke-width="3"/><path d="M86 59v13M79.5 65.5h13" stroke="#d55a3d" stroke-width="3" stroke-linecap="round"/></svg>
+            </div>
+            <h3>还没有添加教师</h3>
+            <p>点击“添加教师”，填写老师的姓名、任课科目和班级；如果暂时还没定老师，也可以使用“补齐待定教师”。</p>
+          </div>
+
+          <div class="panel-footer">
+            <button class="ghost-button" type="button" data-prev="2">← 上一步</button>
+            <button class="primary-button next-step" type="button" data-next="4">下一步：设置排课规则 →</button>
+          </div>
+        </section>
+
+        <!-- Step 4 -->
+        <section class="step-panel" data-step="4" hidden>
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">STEP 04 · 排课规则</span>
+              <h2>把“不能这样排”的规矩定下来</h2>
+              <p>这里设置的禁排时段和每日上限都是硬性规则，不满足时不会勉强给出课表。</p>
+            </div>
+            <span class="heading-stamp">硬性规则</span>
+          </div>
+
+          <div class="rule-toolbar">
+            <div class="preset-buttons">
+              <button class="secondary-button" id="applyCommonRulesButton" type="button">一键应用常用规则</button>
+              <button class="ghost-button" id="clearSubjectRulesButton" type="button">清空学科限制</button>
+            </div>
+            <p>常用规则：语文、数学不排下午；音乐、体育不排第 1—2 节；所有课程默认每天最多 1 节，可自行调整。</p>
+          </div>
+
+          <div class="rule-clipboard-bar" id="ruleClipboardBar" hidden>
+            <span class="clipboard-icon" aria-hidden="true">▣</span>
+            <div>
+              <strong id="ruleClipboardTitle">已复制规则</strong>
+              <small id="ruleClipboardHint">可粘贴到同栏目的下一项</small>
+            </div>
+            <button class="secondary-button small" id="pasteRuleNextButton" type="button">粘贴到下一条</button>
+            <button class="ghost-button small" id="clearRuleClipboardButton" type="button">取消复制</button>
+          </div>
+
+          <div class="room-manager-card">
+            <div class="room-manager-head">
+              <div>
+                <h3>公共场室管理</h3>
+                <p>操场、音乐室、计算机室、舞蹈室等。容量表示同一节最多容纳几个班；一个科目可以选择多个场室，容量自动相加。</p>
+              </div>
+              <button class="secondary-button small" id="addRoomButton" type="button">＋ 添加场室</button>
+            </div>
+            <div class="room-manager-list" id="roomManagerList"></div>
+          </div>
+
+          <div class="rule-list" id="constraintList"></div>
+
+          <div class="advanced-rules-head">
+            <div>
+              <span class="mini-label">进阶规则 · 按需添加</span>
+              <h3>固定安排、连堂、时间段与互斥条件</h3>
+              <p>硬性规则必须全部满足；标为“尽量”的补充条件若未满足，会在质量报告中列出。</p>
+            </div>
+          </div>
+
+          <div class="advanced-rules-grid">
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>星期规则</h3><p>按需添加：某科在指定星期禁排、尽量排或尽量不排</p></div>
+                <button class="secondary-button small" type="button" id="addWeekdayRule">＋ 添加</button>
+              </div>
+              <div class="advanced-rule-list" id="weekdayRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>固定与空课安排</h3><p>某天某节必须排某科、不排某科或不排课</p></div>
+                <div class="advanced-head-actions">
+                  <button class="ghost-button small" type="button" id="addCommonClassMeetingRule">周五末节班会</button>
+                  <button class="secondary-button small" type="button" id="addSlotRule">＋ 添加</button>
+                </div>
+              </div>
+              <div class="advanced-rule-list" id="slotRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>固定连堂</h3><p>指定班级、课程每周必须安排几次两节连排</p></div>
+                <button class="secondary-button small" type="button" id="addConsecutiveRule">＋ 添加</button>
+              </div>
+              <div class="advanced-rule-list" id="consecutiveRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>时间段限制</h3><p>对班级、科目或教师设置某段时间最多/最少/正好几节</p></div>
+                <button class="secondary-button small" type="button" id="addTimeLimitRule">＋ 添加</button>
+              </div>
+              <div class="advanced-rule-list" id="timeLimitRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>平行班上课日</h3><p>同年级平行班某门课必须或尽量同一天 / 不同天</p></div>
+                <button class="secondary-button small" type="button" id="addParallelDayRule">＋ 添加</button>
+              </div>
+              <div class="advanced-rule-list" id="parallelDayRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>教师互斥</h3><p>同一组教师不能在同一节同时上课</p></div>
+                <button class="secondary-button small" type="button" id="addTeacherMutexRule">＋ 添加</button>
+              </div>
+              <div class="advanced-rule-list" id="teacherMutexRuleList"></div>
+            </section>
+
+            <section class="advanced-rule-card">
+              <div class="advanced-rule-head">
+                <div><h3>科目互斥与禁止相邻</h3><p>几门课不同一天上，或 A 科后面不紧接 B 科</p></div>
+                <div class="advanced-head-actions">
+                  <button class="secondary-button small" type="button" id="addSubjectMutexRule">＋ 同日互斥</button>
+                  <button class="secondary-button small" type="button" id="addAdjacentRule">＋ 禁止相邻</button>
+                </div>
+              </div>
+              <div class="advanced-rule-list" id="subjectMutexRuleList"></div>
+              <div class="advanced-rule-list" id="adjacentRuleList"></div>
+            </section>
+          </div>
+
+          <div class="rule-info-grid">
+            <div class="info-card">
+              <span class="info-card-icon soft-green">✓</span>
+              <div>
+                <h3>始终严格满足</h3>
+                <p>同一班级一节只排一门课、同一教师一节只教一个班、各科周课时准确、教师和学科禁排时段生效。</p>
+              </div>
+            </div>
+            <div class="info-card">
+              <span class="info-card-icon soft-gold">✦</span>
+              <div>
+                <h3>排课时自动优化</h3>
+                <p>尽量把同一门课分散到不同天、避免相邻两节连上同一科，并减少老师连续上很多节课的情况。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button class="ghost-button" type="button" data-prev="3">← 上一步</button>
+            <button class="primary-button run-main-button" id="runScheduleButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              开始智能排课
+            </button>
+          </div>
+        </section>
+
+        <!-- Step 5 -->
+        <section class="step-panel result-panel" data-step="5" hidden>
+          <div class="result-heading">
+            <div>
+              <span class="section-kicker success-kicker">排课完成</span>
+              <h2 id="resultTitle">课表已经生成</h2>
+              <p id="resultSubtitle">所有硬性条件均已满足。</p>
+            </div>
+            <div class="result-actions">
+              <button class="ghost-button" id="printButton" type="button">打印当前课表</button>
+              <button class="primary-button small" id="downloadExcelButton" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9l3.5-3.5L18 11l-6 6-6-6 1.5-1.5L11 13V4Zm-6 15h14v2H5v-2Z"/></svg>
+                导出当前课表
+              </button>
+            </div>
+          </div>
+
+          <div class="stats-strip" id="statsStrip"></div>
+
+          <div class="result-tabs" role="tablist" aria-label="课表视图">
+            <button class="result-tab is-active" type="button" data-result-tab="class" role="tab">班级课表</button>
+            <button class="result-tab" type="button" data-result-tab="teacher" role="tab">教师课表</button>
+            <button class="result-tab" type="button" data-result-tab="school" role="tab">全校课表</button>
+            <button class="result-tab" type="button" data-result-tab="report" role="tab">排课质量报告</button>
+          </div>
+
+          <div class="result-view is-active" id="classResultView" data-result-view="class">
+            <div class="select-row">
+              <label for="classSelect">选择班级</label>
+              <select id="classSelect"></select>
+              <span id="classMetaText"></span>
+            </div>
+            <div class="adjust-bar" id="adjustBar">
+              <div class="adjust-copy">
+                <span class="adjust-icon" aria-hidden="true">↔</span>
+                <div>
+                  <strong id="adjustBarTitle">想微调这份课表？</strong>
+                  <p id="adjustBarText">开启手动调课后，可拖动课程或依次点击两个格子进行移动、互换；每次调整都会自动检查冲突。</p>
+                </div>
+              </div>
+              <div class="adjust-actions">
+                <button class="secondary-button small" id="toggleAdjustButton" type="button">✎ 开启手动调课</button>
+                <button class="ghost-button small" id="undoAdjustButton" type="button" disabled>撤销</button>
+                <button class="ghost-button small" id="redoAdjustButton" type="button" disabled>重做</button>
+                <button class="ghost-button small" id="resetAdjustButton" type="button" disabled>恢复自动排课</button>
+              </div>
+            </div>
+            <div class="print-title" id="classPrintTitle"></div>
+            <div class="timetable-wrap" id="classTimetable"></div>
+          </div>
+
+          <div class="result-view" id="teacherResultView" data-result-view="teacher" hidden>
+            <div class="select-row">
+              <label for="teacherSelect">选择教师</label>
+              <select id="teacherSelect"></select>
+              <span id="teacherMetaText"></span>
+            </div>
+            <div class="print-title" id="teacherPrintTitle"></div>
+            <div class="timetable-wrap" id="teacherTimetable"></div>
+          </div>
+
+          <div class="result-view" id="schoolResultView" data-result-view="school" hidden>
+            <div class="select-row school-info-row">
+              <strong>全校总课表</strong>
+              <span id="schoolMetaText"></span>
+            </div>
+            <div class="print-title" id="schoolPrintTitle"></div>
+            <div class="school-timetable-wrap" id="schoolTimetable"></div>
+          </div>
+
+          <div class="result-view" id="reportResultView" data-result-view="report" hidden>
+            <div id="reportContent"></div>
+          </div>
+
+          <div class="panel-footer result-footer">
+            <button class="ghost-button" type="button" data-step-go="4">← 返回修改规则</button>
+            <span class="footer-note">修改任何设置后，请重新点击“开始智能排课”</span>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Teacher editor -->
+  <div class="modal-backdrop" id="teacherModal" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="teacherModalTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">教师档案</span>
+          <h2 id="teacherModalTitle">添加教师</h2>
+        </div>
+        <button class="icon-button" id="teacherModalClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <form id="teacherForm">
+        <div class="modal-body">
+          <label class="field">
+            <span>教师姓名</span>
+            <input id="teacherNameInput" type="text" maxlength="30" placeholder="例如：张老师" autocomplete="off">
+          </label>
+
+          <div class="modal-section">
+            <div class="modal-section-head">
+              <div>
+                <h3>按年级、班级添加任课</h3>
+                <p>先选年级和班级，只显示这个班还没有任何任课教师的课程；已有教师的课程不会出现在这里。</p>
+              </div>
+              <div class="draft-load-card">
+                <span>该教师本周总课时</span>
+                <strong><b id="teacherDraftLoad">0</b> 节</strong>
+              </div>
+            </div>
+            <div class="assignment-picker">
+              <div class="picker-step">
+                <span class="picker-label">1. 选择年级</span>
+                <div class="picker-tabs" id="teacherGradeTabs"></div>
+              </div>
+              <div class="picker-step">
+                <span class="picker-label">2. 选择班级</span>
+                <div class="picker-tabs" id="teacherClassTabs"></div>
+              </div>
+              <div class="picker-step">
+                <span class="picker-label">3. 选择尚未安排的课程</span>
+                <div class="course-pick-list" id="teacherCoursePicker"></div>
+              </div>
+            </div>
+            <div class="assigned-courses-head">
+              <span>已安排的任课</span>
+              <small id="teacherDraftLoadDetail">0 个班 · 0 门任课</small>
+            </div>
+            <div class="assigned-course-list" id="assignedCourseList"></div>
+          </div>
+
+          <div class="modal-section">
+            <div class="modal-section-head">
+              <div>
+                <h3>排课偏好（尽量满足）</h3>
+                <p>这些是软偏好，不会因为无法满足而阻止排课；结果会写入质量报告。</p>
+              </div>
+            </div>
+            <div class="teacher-preference-grid">
+              <label class="field">
+                <span>同一天最多连续上几节</span>
+                <select id="teacherMaxConsecutive">
+                  <option value="0">不限制</option>
+                  <option value="1">1 节（尽量不连上）</option>
+                  <option value="2">2 节</option>
+                  <option value="3">3 节</option>
+                  <option value="4">4 节</option>
+                  <option value="5">5 节</option>
+                  <option value="6">6 节</option>
+                </select>
+                <small>上午与下午分段计算，午休不会把两边连在一起</small>
+              </label>
+              <div class="preference-checks">
+                <label><input id="teacherPreferConsecutive" type="checkbox"><span>一天内尽量连着上完</span></label>
+                <label><input id="teacherPreferLunch" type="checkbox"><span>尽量留出午休（上午末节与下午首节不连排）</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-section">
+            <div class="modal-section-head">
+              <div>
+                <h3>不可排课时段</h3>
+                <p>点击格子标记老师不能上课的时间；再点一次取消。不选表示所有时段都可以。</p>
+              </div>
+              <button class="ghost-button small" id="clearUnavailableButton" type="button">全部清空</button>
+            </div>
+            <div class="unavailable-wrap" id="teacherUnavailableGrid"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="ghost-button abandon-button" id="teacherModalDiscard" type="button">放弃修改</button>
+          <button class="ghost-button" id="teacherModalCancel" type="button">保存并关闭</button>
+          <button class="primary-button" type="submit">保存教师</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic confirm dialog -->
+
+  <div class="modal-backdrop" id="archiveSaveModal" hidden>
+    <div class="modal-card modal-small archive-modal" role="dialog" aria-modal="true" aria-labelledby="archiveSaveTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">本地数据库存档</span>
+          <h2 id="archiveSaveTitle">保存到本机</h2>
+        </div>
+        <button class="icon-button" id="archiveSaveClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body archive-modal-body">
+        <label class="field">
+          <span>存档名称</span>
+          <input id="archiveNameInput" type="text" maxlength="100" placeholder="例如：阳光小学 2027 春季学期">
+        </label>
+        <p class="archive-hint" id="archiveSaveHint">将当前年级、课时、任课、规则、场室和排课结果保存到本机 SQLite 数据库。</p>
+        <div class="archive-current-info" id="archiveCurrentInfo" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button class="ghost-button" id="archiveSaveCancel" type="button">取消</button>
+        <button class="secondary-button" id="archiveSaveAsNewButton" type="button" hidden>另存为新存档</button>
+        <button class="primary-button" id="archiveSaveConfirmButton" type="button">保存到数据库</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="archiveOpenModal" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="archiveOpenTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">本地数据库存档</span>
+          <h2 id="archiveOpenTitle">打开本机存档</h2>
+        </div>
+        <button class="icon-button" id="archiveOpenClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="archive-hint">存档保存在这台电脑的 SQLite 数据库中，清理浏览器数据不会影响这些正式存档。</p>
+        <div class="archive-list" id="archiveList"></div>
+        <p class="archive-db-path" id="archiveDbPath"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="ghost-button" id="archiveOpenCancel" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="teacherImportModal" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="teacherImportTitle">
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">教师任课导入</span>
+          <h2 id="teacherImportTitle">导入预览</h2>
+        </div>
+        <button class="icon-button" id="teacherImportClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-summary-grid" id="teacherImportSummary"></div>
+        <div class="import-message-block" id="teacherImportMessages"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="ghost-button" id="teacherImportCancel" type="button">取消</button>
+        <button class="secondary-button" id="teacherImportMergeButton" type="button">合并更新</button>
+        <button class="primary-button" id="teacherImportOverwriteButton" type="button">覆盖全部任课</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card modal-small" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="confirm-icon">!</div>
+      <h2 id="confirmTitle">确认操作</h2>
+      <p id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="ghost-button" id="confirmCancelButton" type="button">取消</button>
+        <button class="primary-button danger-button" id="confirmOkButton" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="solving-overlay" id="solvingOverlay" hidden>
+    <div class="solving-card">
+      <div class="solving-animation" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h2 id="solvingTitle">正在编排全校课表</h2>
+      <p id="solvingMessage">先检查课时与禁排规则，再协调班级和教师的时段……</p>
+      <div class="solving-steps">
+        <span class="is-active">校验条件</span>
+        <span>构建课表</span>
+        <span>消除冲突</span>
+        <span>优化分布</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-root" id="toastRoot" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

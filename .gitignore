@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+*.xlsx
+*.pdf
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
