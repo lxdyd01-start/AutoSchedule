@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from version import APP_NAME, APP_VERSION  # noqa: E402
+from version import APP_VERSION  # noqa: E402
 
 
 def main() -> None:
@@ -59,7 +59,7 @@ def main() -> None:
     if not executable.is_file():
         raise SystemExit(f"Expected build output was not created: {executable}")
 
-    print(f"{APP_NAME} v{APP_VERSION}")
+    print(f"AutoSchedule v{APP_VERSION}")
     print(executable)
 
 

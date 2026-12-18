@@ -406,7 +406,19 @@ def _find_server(host: str, port: int) -> TimetableServer:
     raise RuntimeError(f"无法启动本地服务：{last_error}")
 
 
+def _configure_stdio() -> None:
+    """Avoid UnicodeEncodeError on legacy/redirected Windows consoles."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, OSError, ValueError):
+                pass
+
+
 def main() -> None:
+    _configure_stdio()
     parser = argparse.ArgumentParser(description="星仔排课——小学排课软件")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址")
     parser.add_argument("--port", type=int, default=8765, help="起始端口")
