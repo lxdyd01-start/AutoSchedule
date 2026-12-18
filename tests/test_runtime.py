@@ -86,7 +86,7 @@ class RuntimePathTests(unittest.TestCase):
                 patch.object(runtime.sys, "frozen", True, create=True),
                 patch.object(runtime.sys, "_MEIPASS", temp, create=True),
             ):
-                self.assertEqual(runtime.resource_dir(), Path(temp))
+                self.assertEqual(runtime.resource_dir(), Path(temp).resolve())
 
 
 if __name__ == "__main__":
